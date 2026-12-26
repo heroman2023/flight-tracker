@@ -1,4 +1,5 @@
 import csv
+import json
 import os
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -8,9 +9,9 @@ ORIGIN = "MUC"
 DESTINATION = "DFW"
 CURRENCY = "EUR"
 OUT_CSV = Path("flight_prices_muc_dfw.csv")
+LATEST_JSON = Path("latest.json")
 
-# Hinweis: Du schriebst 21.09.26–25.09.27 und 12.10–16.10.27.
-# Da das Datum im Herbst 2027 liegt, sind hier 5 Abflugtage & 5 Rückflugtage gesetzt:
+# 5 Abflugtage & 5 Rückflugtage (25 Kombinationen pro Lauf)
 OUTBOUND_START = date(2027, 9, 21)
 OUTBOUND_END = date(2027, 9, 25)
 RETURN_START = date(2027, 10, 12)
@@ -99,10 +100,27 @@ def main():
     valid = [r for r in rows if r["min_price_eur"] is not None]
     if valid:
         cheapest = min(valid, key=lambda r: r["min_price_eur"])
+        summary = {
+            "origin": ORIGIN,
+            "destination": DESTINATION,
+            "price": cheapest["min_price_eur"],
+            "currency": CURRENCY,
+            "outbound_date": cheapest["outbound_date"],
+            "return_date": cheapest["return_date"],
+            "airlines": cheapest["airlines"],
+            "stops": cheapest["stops"],
+            "checked_at_utc": checked_at,
+        }
+        LATEST_JSON.write_text(
+            json.dumps(summary, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
         print(
             f"Günstigste Kombi: {cheapest['outbound_date']} -> {cheapest['return_date']} "
             f"für {cheapest['min_price_eur']} {CURRENCY} ({cheapest['airlines']})"
         )
+    else:
+        print("Keine gültigen Preise in diesem Durchlauf gefunden; latest.json unverändert gelassen.")
 
 
 if __name__ == "__main__":
