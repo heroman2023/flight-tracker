@@ -1,12 +1,42 @@
 {
   "origin": "MUC",
-  "destination": "DFW",
+  "destination": "AUS",
   "travel_class": "Premium Economy",
-  "price": 1426,
+  "price": 1230,
   "currency": "EUR",
   "outbound_date": "2027-09-21",
   "return_date": "2027-10-12",
-  "airlines": "Alaska, Condor",
+  "airlines": "American, Condor",
   "stops": 2,
-  "checked_at_utc": "2026-12-27T13:59:39.285144+00:00"
+  "by_destination": {
+    "DFW": {
+      "price": 1426,
+      "outbound_date": "2027-09-21",
+      "return_date": "2027-10-12",
+      "airlines": "Alaska, Condor",
+      "stops": 2
+    },
+    "IAH": {
+      "price": 1356,
+      "outbound_date": "2027-09-21",
+      "return_date": "2027-10-12",
+      "airlines": "Alaska, Condor",
+      "stops": 2
+    },
+    "AUS": {
+      "price": 1230,
+      "outbound_date": "2027-09-21",
+      "return_date": "2027-10-12",
+      "airlines": "American, Condor",
+      "stops": 2
+    },
+    "SAT": {
+      "price": 1638,
+      "outbound_date": "2027-09-21",
+      "return_date": "2027-10-15",
+      "airlines": "American, British Airways",
+      "stops": 2
+    }
+  },
+  "checked_at_utc": "2026-12-27T14:10:46.069956+00:00"
 }
