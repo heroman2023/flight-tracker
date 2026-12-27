@@ -8,7 +8,10 @@ import requests
 ORIGIN = "MUC"
 DESTINATION = "DFW"
 CURRENCY = "EUR"
-OUT_CSV = Path("flight_prices_muc_dfw.csv")
+TRAVEL_CLASS = "2"  # 1 = Economy, 2 = Premium Economy, 3 = Business, 4 = First
+TRAVEL_CLASS_LABEL = "Premium Economy"
+
+OUT_CSV = Path("flight_prices_muc_dfw_premium_economy.csv")
 LATEST_JSON = Path("latest.json")
 
 # 5 Abflugtage & 5 Rückflugtage (25 Kombinationen pro Lauf)
@@ -35,6 +38,7 @@ def fetch_best_price_serpapi(outbound: date, ret: date, api_key: str) -> dict:
         "currency": CURRENCY,
         "hl": "de",
         "type": "1",  # Round trip
+        "travel_class": TRAVEL_CLASS,
         "api_key": api_key,
     }
     resp = requests.get("https://serpapi.com/search", params=params, timeout=30)
@@ -74,6 +78,7 @@ def main():
                 "checked_at_utc": checked_at,
                 "origin": ORIGIN,
                 "destination": DESTINATION,
+                "travel_class": TRAVEL_CLASS_LABEL,
                 "outbound_date": out_d.isoformat(),
                 "return_date": ret_d.isoformat(),
                 "min_price_eur": info["price"],
@@ -85,6 +90,7 @@ def main():
         "checked_at_utc",
         "origin",
         "destination",
+        "travel_class",
         "outbound_date",
         "return_date",
         "min_price_eur",
@@ -103,6 +109,7 @@ def main():
         summary = {
             "origin": ORIGIN,
             "destination": DESTINATION,
+            "travel_class": TRAVEL_CLASS_LABEL,
             "price": cheapest["min_price_eur"],
             "currency": CURRENCY,
             "outbound_date": cheapest["outbound_date"],
@@ -116,8 +123,9 @@ def main():
             encoding="utf-8",
         )
         print(
-            f"Günstigste Kombi: {cheapest['outbound_date']} -> {cheapest['return_date']} "
-            f"für {cheapest['min_price_eur']} {CURRENCY} ({cheapest['airlines']})"
+            f"Günstigste Kombi ({TRAVEL_CLASS_LABEL}): {cheapest['outbound_date']} -> "
+            f"{cheapest['return_date']} für {cheapest['min_price_eur']} {CURRENCY} "
+            f"({cheapest['airlines']})"
         )
     else:
         print("Keine gültigen Preise in diesem Durchlauf gefunden; latest.json unverändert gelassen.")
