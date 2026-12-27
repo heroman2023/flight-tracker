@@ -36,10 +36,13 @@ jobs:
 
       - name: CSV und JSON speichern und committen
         run: |
-          if [ -f flight_prices_muc_dfw.csv ] || [ -f latest.json ]; then
+          files=""
+          [ -f flight_prices_muc_dfw.csv ] && files="$files flight_prices_muc_dfw.csv"
+          [ -f latest.json ] && files="$files latest.json"
+          if [ -n "$files" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add --ignore-missing flight_prices_muc_dfw.csv latest.json
+            git add $files
             if ! git diff --staged --quiet; then
               git commit -m "Update flight prices $(date -u +%Y-%m-%d)"
               git pull --rebase --autostash origin main
