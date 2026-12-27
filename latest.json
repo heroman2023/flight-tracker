@@ -1,11 +1,12 @@
 {
   "origin": "MUC",
   "destination": "DFW",
-  "price": 651,
+  "travel_class": "Premium Economy",
+  "price": 1426,
   "currency": "EUR",
   "outbound_date": "2027-09-21",
   "return_date": "2027-10-12",
-  "airlines": "British Airways",
-  "stops": 1,
-  "checked_at_utc": "2026-12-27T13:37:54.979518+00:00"
+  "airlines": "Alaska, Condor",
+  "stops": 2,
+  "checked_at_utc": "2026-12-27T13:59:39.285144+00:00"
 }
