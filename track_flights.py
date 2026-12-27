@@ -1,6 +1,7 @@
 import csv
 import json
 import os
+import time
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 import requests
@@ -14,7 +15,7 @@ TRAVEL_CLASS_LABEL = "Premium Economy"
 OUT_CSV = Path("flight_prices_muc_texas_premium_economy.csv")
 LATEST_JSON = Path("latest.json")
 
-# 5 Abflugtage & 5 Rückflugtage × 3 Flughäfen = 75 Kombinationen pro Lauf
+# 5 Abflugtage & 5 Rückflugtage × 4 Flughäfen = 100 Kombinationen pro Lauf
 OUTBOUND_START = date(2027, 9, 21)
 OUTBOUND_END = date(2027, 9, 25)
 RETURN_START = date(2027, 10, 12)
@@ -28,7 +29,13 @@ def date_range(start: date, end: date):
         cur += timedelta(days=1)
 
 
-def fetch_best_price_serpapi(destination: str, outbound: date, ret: date, api_key: str) -> dict:
+def fetch_best_price_serpapi(
+    destination: str,
+    outbound: date,
+    ret: date,
+    api_key: str,
+    retries: int = 3,
+) -> dict:
     params = {
         "engine": "google_flights",
         "departure_id": ORIGIN,
@@ -41,9 +48,36 @@ def fetch_best_price_serpapi(destination: str, outbound: date, ret: date, api_ke
         "travel_class": TRAVEL_CLASS,
         "api_key": api_key,
     }
-    resp = requests.get("https://serpapi.com/search", params=params, timeout=30)
-    resp.raise_for_status()
-    data = resp.json()
+
+    data = None
+    for attempt in range(1, retries + 1):
+        try:
+            resp = requests.get(
+                "https://serpapi.com/search",
+                params=params,
+                timeout=(10, 60),  # Connect: 10s, Read: 60s
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            break
+        except requests.RequestException as exc:
+            if attempt == retries:
+                print(
+                    f"WARNUNG: Timeout/Fehler bei {ORIGIN}->{destination} "
+                    f"{outbound}..{ret} nach {retries} Versuchen: {exc}",
+                    flush=True,
+                )
+                return {"price": None, "airlines": "", "stops": None}
+            sleep_s = 2 ** attempt
+            print(
+                f"Retry {attempt}/{retries} für {ORIGIN}->{destination} "
+                f"{outbound}..{ret} in {sleep_s}s ({exc})",
+                flush=True,
+            )
+            time.sleep(sleep_s)
+
+    if not data:
+        return {"price": None, "airlines": "", "stops": None}
 
     candidates = []
     for bucket in ("best_flights", "other_flights"):
@@ -72,6 +106,7 @@ def main():
 
     rows = []
     for dest in DESTINATIONS:
+        print(f"Starte Abfragen für {ORIGIN} -> {dest}...", flush=True)
         for out_d in date_range(OUTBOUND_START, OUTBOUND_END):
             for ret_d in date_range(RETURN_START, RETURN_END):
                 info = fetch_best_price_serpapi(dest, out_d, ret_d, api_key)
@@ -141,15 +176,20 @@ def main():
         print(
             f"Günstigste Kombi ({TRAVEL_CLASS_LABEL}): {ORIGIN} -> {cheapest['destination']} "
             f"{cheapest['outbound_date']} -> {cheapest['return_date']} für "
-            f"{cheapest['min_price_eur']} {CURRENCY} ({cheapest['airlines']})"
+            f"{cheapest['min_price_eur']} {CURRENCY} ({cheapest['airlines']})",
+            flush=True,
         )
         for dest, info in by_destination.items():
             print(
                 f"  {dest}: {info['outbound_date']} -> {info['return_date']} "
-                f"für {info['price']} {CURRENCY} ({info['airlines']})"
+                f"für {info['price']} {CURRENCY} ({info['airlines']})",
+                flush=True,
             )
     else:
-        print("Keine gültigen Preise in diesem Durchlauf gefunden; latest.json unverändert gelassen.")
+        print(
+            "Keine gültigen Preise in diesem Durchlauf gefunden; latest.json unverändert gelassen.",
+            flush=True,
+        )
 
 
 if __name__ == "__main__":
