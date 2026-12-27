@@ -2,12 +2,11 @@ name: Flugpreise MUC-DFW tracken
 
 on:
   schedule:
-    # Läuft jeden Tag um 06:00 Uhr UTC (07:00 Uhr MEZ / 08:00 Uhr MESZ)
     - cron: "0 6 * * *"
-  workflow_dispatch: # Ermöglicht manuelles Starten zum Testen
+  workflow_dispatch:
 
 permissions:
-  contents: write # Darf CSV und JSON zurück ins Repo committen
+  contents: write
 
 concurrency:
   group: flight-tracker-main
@@ -34,25 +33,22 @@ jobs:
           SERPAPI_API_KEY: ${{ secrets.SERPAPI_API_KEY }}
         run: python track_flights.py
 
-     - name: CSV und JSON speichern und committen
+      - name: CSV und JSON speichern und committen
         run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git fetch origin main
+          git reset --soft origin/main 2>/dev/null || true
+
           files=""
           [ -f flight_prices_muc_dfw_premium_economy.csv ] && files="$files flight_prices_muc_dfw_premium_economy.csv"
           [ -f latest.json ] && files="$files latest.json"
+
           if [ -n "$files" ]; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add $files
             if ! git diff --staged --quiet; then
               git commit -m "Update flight prices $(date -u +%Y-%m-%d)"
-              for i in 1 2 3; do
-                git push && break
-                git pull --rebase -X theirs origin main || {
-                  git rebase --abort
-                  git fetch origin main
-                  git reset --soft origin/main
-                  git commit -m "Update flight prices $(date -u +%Y-%m-%d)"
-                }
-              done
+              git push origin main
             fi
           fi
