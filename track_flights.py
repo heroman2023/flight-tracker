@@ -6,15 +6,15 @@ from pathlib import Path
 import requests
 
 ORIGIN = "MUC"
-DESTINATION = "DFW"
+DESTINATIONS = ["DFW", "IAH", "AUS", "SAT"]
 CURRENCY = "EUR"
 TRAVEL_CLASS = "2"  # 1 = Economy, 2 = Premium Economy, 3 = Business, 4 = First
 TRAVEL_CLASS_LABEL = "Premium Economy"
 
-OUT_CSV = Path("flight_prices_muc_dfw_premium_economy.csv")
+OUT_CSV = Path("flight_prices_muc_texas_premium_economy.csv")
 LATEST_JSON = Path("latest.json")
 
-# 5 Abflugtage & 5 Rückflugtage (25 Kombinationen pro Lauf)
+# 5 Abflugtage & 5 Rückflugtage × 3 Flughäfen = 75 Kombinationen pro Lauf
 OUTBOUND_START = date(2027, 9, 21)
 OUTBOUND_END = date(2027, 9, 25)
 RETURN_START = date(2027, 10, 12)
@@ -28,11 +28,11 @@ def date_range(start: date, end: date):
         cur += timedelta(days=1)
 
 
-def fetch_best_price_serpapi(outbound: date, ret: date, api_key: str) -> dict:
+def fetch_best_price_serpapi(destination: str, outbound: date, ret: date, api_key: str) -> dict:
     params = {
         "engine": "google_flights",
         "departure_id": ORIGIN,
-        "arrival_id": DESTINATION,
+        "arrival_id": destination,
         "outbound_date": outbound.isoformat(),
         "return_date": ret.isoformat(),
         "currency": CURRENCY,
@@ -71,20 +71,21 @@ def main():
     file_exists = OUT_CSV.exists()
 
     rows = []
-    for out_d in date_range(OUTBOUND_START, OUTBOUND_END):
-        for ret_d in date_range(RETURN_START, RETURN_END):
-            info = fetch_best_price_serpapi(out_d, ret_d, api_key)
-            rows.append({
-                "checked_at_utc": checked_at,
-                "origin": ORIGIN,
-                "destination": DESTINATION,
-                "travel_class": TRAVEL_CLASS_LABEL,
-                "outbound_date": out_d.isoformat(),
-                "return_date": ret_d.isoformat(),
-                "min_price_eur": info["price"],
-                "stops": info["stops"],
-                "airlines": info["airlines"],
-            })
+    for dest in DESTINATIONS:
+        for out_d in date_range(OUTBOUND_START, OUTBOUND_END):
+            for ret_d in date_range(RETURN_START, RETURN_END):
+                info = fetch_best_price_serpapi(dest, out_d, ret_d, api_key)
+                rows.append({
+                    "checked_at_utc": checked_at,
+                    "origin": ORIGIN,
+                    "destination": dest,
+                    "travel_class": TRAVEL_CLASS_LABEL,
+                    "outbound_date": out_d.isoformat(),
+                    "return_date": ret_d.isoformat(),
+                    "min_price_eur": info["price"],
+                    "stops": info["stops"],
+                    "airlines": info["airlines"],
+                })
 
     fieldnames = [
         "checked_at_utc",
@@ -106,9 +107,23 @@ def main():
     valid = [r for r in rows if r["min_price_eur"] is not None]
     if valid:
         cheapest = min(valid, key=lambda r: r["min_price_eur"])
+
+        by_destination = {}
+        for dest in DESTINATIONS:
+            dest_valid = [r for r in valid if r["destination"] == dest]
+            if dest_valid:
+                best = min(dest_valid, key=lambda r: r["min_price_eur"])
+                by_destination[dest] = {
+                    "price": best["min_price_eur"],
+                    "outbound_date": best["outbound_date"],
+                    "return_date": best["return_date"],
+                    "airlines": best["airlines"],
+                    "stops": best["stops"],
+                }
+
         summary = {
             "origin": ORIGIN,
-            "destination": DESTINATION,
+            "destination": cheapest["destination"],
             "travel_class": TRAVEL_CLASS_LABEL,
             "price": cheapest["min_price_eur"],
             "currency": CURRENCY,
@@ -116,6 +131,7 @@ def main():
             "return_date": cheapest["return_date"],
             "airlines": cheapest["airlines"],
             "stops": cheapest["stops"],
+            "by_destination": by_destination,
             "checked_at_utc": checked_at,
         }
         LATEST_JSON.write_text(
@@ -123,10 +139,15 @@ def main():
             encoding="utf-8",
         )
         print(
-            f"Günstigste Kombi ({TRAVEL_CLASS_LABEL}): {cheapest['outbound_date']} -> "
-            f"{cheapest['return_date']} für {cheapest['min_price_eur']} {CURRENCY} "
-            f"({cheapest['airlines']})"
+            f"Günstigste Kombi ({TRAVEL_CLASS_LABEL}): {ORIGIN} -> {cheapest['destination']} "
+            f"{cheapest['outbound_date']} -> {cheapest['return_date']} für "
+            f"{cheapest['min_price_eur']} {CURRENCY} ({cheapest['airlines']})"
         )
+        for dest, info in by_destination.items():
+            print(
+                f"  {dest}: {info['outbound_date']} -> {info['return_date']} "
+                f"für {info['price']} {CURRENCY} ({info['airlines']})"
+            )
     else:
         print("Keine gültigen Preise in diesem Durchlauf gefunden; latest.json unverändert gelassen.")
 
